@@ -1,3 +1,4 @@
+![CI](https://github.com/Kevi28JM/url-shortener/actions/workflows/ci.yml/badge.svg)
 # URL Shortener (SRE practice project)
 
 A tiny URL shortener built with FastAPI + PostgreSQL, used to practise SRE:
