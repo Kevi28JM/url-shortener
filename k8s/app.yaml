@@ -14,8 +14,8 @@ spec:
     spec:
       containers:
         - name: shortener
-          image: url-shortener:latest
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/kevi28jm/url-shortener:latest
+          imagePullPolicy: Always
           ports:
             - containerPort: 8000
           env:

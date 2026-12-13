@@ -42,7 +42,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="URL Shortener", lifespan=lifespan)
 
-# Adds http_requests_total, http_request_duration_seconds etc. and serves /metrics.
+# Adds http_requests_total, http_request_duration_seconds etc. and serves /metrics
 # Registered BEFORE /{code} so "/metrics" isn't mistaken for a short code.
 Instrumentator().instrument(app).expose(app, include_in_schema=False)
 
