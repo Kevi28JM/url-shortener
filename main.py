@@ -10,6 +10,11 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import ConnectionPool
 from pydantic import BaseModel, HttpUrl
 
+from prometheus_client import Counter
+from redis import Redis, RedisError
+from redis.backoff import NoBackoff
+from redis.retry import Retry
+
 DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/shortener"
 )
@@ -20,6 +25,18 @@ CODE_LENGTH = 7
 
 pool = ConnectionPool(DATABASE_URL, open=False, min_size=1, max_size=10)
 
+REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
+CACHE_TTL = 3600  # seconds
+
+# Short timeouts and no retries, so a dead Redis doesn't slow the app much
+cache = Redis.from_url(
+    REDIS_URL,
+    decode_responses=True,
+    socket_timeout=0.2,
+    socket_connect_timeout=0.2,
+    retry=Retry(NoBackoff(), 0),
+)
+CACHE_LOOKUPS = Counter("cache_lookups_total", "Cache lookups", ["result"])
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -83,8 +100,22 @@ def shorten(body: ShortenRequest):
 
 @app.get("/{code}")
 def redirect(code: str):
-    with pool.connection() as conn:
-        row = conn.execute("SELECT url FROM links WHERE code = %s", (code,)).fetchone()
-    if row is None:
-        raise HTTPException(status_code=404, detail="Short link not found")
-    return RedirectResponse(url=row[0], status_code=302)
+    try:
+        url = cache.get(code)
+        CACHE_LOOKUPS.labels("hit" if url else "miss").inc()
+    except RedisError:
+        url = None
+        CACHE_LOOKUPS.labels("error").inc()
+
+    if url is None:
+        with pool.connection() as conn:
+            row = conn.execute("SELECT url FROM links WHERE code = %s", (code,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Short link not found")
+        url = row[0]
+        try:
+            cache.set(code, url, ex=CACHE_TTL)
+        except RedisError:
+            pass
+
+    return RedirectResponse(url=url, status_code=302)
