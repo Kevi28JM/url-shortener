@@ -58,22 +58,17 @@ You need Docker Desktop, WSL2 (Ubuntu), `kubectl` and `kind`.
 # 1. Create a local cluster
 kind create cluster
 
-# 2. Deploy the database and the app
-kubectl apply -f k8s/postgres.yaml
-kubectl apply -f k8s/app.yaml
+# 2. Deploy the app, database, cache and monitoring
+helm upgrade --install shortener ./chart
 
-# 3. Deploy monitoring
-kubectl apply -f k8s/monitoring/prometheus.yaml
-kubectl apply -f k8s/monitoring/grafana.yaml
-
-# 4. Check everything is running
+# 3. Check everything is running
 kubectl get pods
 
-# 5. Open the app
+# 4. Open the app
 kubectl port-forward service/shortener 8000:80
 # then visit http://localhost:8000/docs
 
-# 6. Open Grafana (login: admin / admin123, demo only)
+# 5. Open Grafana (login: admin / admin123, demo only)
 kubectl port-forward service/grafana 3000:3000
 # then visit http://localhost:3000
 ```
